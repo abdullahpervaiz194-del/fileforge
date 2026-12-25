@@ -16,41 +16,5 @@ Modern **Next.js 16 (App Router) + React 19 + TypeScript + Tailwind CSS** Bento 
 
 ---
 
-## Quick Start
-
-```bash
-npm install
-cp .env.example .env.local
-npm run dev
-```
-
-Open [http://localhost:3000](http://localhost:3000).
-
-### Environment Variables (`.env.local` & Deployment)
-
-All API keys and secrets live strictly in environment variables (`.env.local` is gitignored; never commit real secrets):
-
-| Variable | Required | Description |
-| --- | --- | --- |
-| `AUTH_SECRET` | **Production** | Long random secret for signing JWT cookies (`node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"`) |
-| `GOOGLE_CLIENT_ID` | For Google Sign-In | OAuth 2.0 Client ID from Google Cloud Console |
-| `GOOGLE_CLIENT_SECRET` | For Google Sign-In | OAuth 2.0 Client Secret from Google Cloud Console |
-| `NEXT_PUBLIC_APP_URL` | Optional | Canonical app URL (auto-detected if omitted), e.g. `https://your-app.vercel.app` |
-| `ADMIN_EMAIL` / `ADMIN_PASSWORD` | Optional | Bootstrap admin account credentials |
-
-#### Setting up Google OAuth 2.0
-1. Go to [Google Cloud Console → Credentials](https://console.cloud.google.com/apis/credentials) and create an **OAuth 2.0 Client ID** (Web application).
-2. Add **Authorized redirect URIs**:
-   - Local: `http://localhost:3000/api/auth/google/callback`
-   - Production: `https://your-domain.com/api/auth/google/callback`
-3. Put `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` in `.env.local` locally and in your hosting dashboard (Vercel, Render, Railway, etc.) for deployment.
-
----
-
-## Verification Scripts
-
-```bash
-npm run type-check   # TypeScript strict check
-npm test             # End-to-end automated tests for all 57 converters
-npm run build        # Production Next.js build
+#
 ```
