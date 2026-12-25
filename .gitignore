@@ -1,0 +1,16 @@
+node_modules
+.next
+out
+dist
+coverage
+*.log
+*.tsbuildinfo
+.DS_Store
+
+# Environment variables & API keys (never commit)
+.env
+.env.*
+!.env.example
+
+# Local runtime user store (contains personal emails/hashes)
+data/users.json

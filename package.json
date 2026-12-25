@@ -1,0 +1,54 @@
+{
+  "name": "filetools",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "type-check": "tsc --noEmit",
+    "test": "node --test --import tsx tests/*.test.ts"
+  },
+  "dependencies": {
+    "@napi-rs/canvas": "^1.2.1",
+    "@webtoon/psd": "^0.4.0",
+    "archiver": "^8.0.0",
+    "bcryptjs": "^3.0.2",
+    "exif-reader": "^2.0.3",
+    "ffmpeg-static": "^5.3.0",
+    "heic-convert": "^2.1.0",
+    "jose": "^6.0.11",
+    "lucide-react": "^1.96.0",
+    "mammoth": "^1.9.0",
+    "next": "^16.5.3",
+    "pdf-lib": "^1.17.1",
+    "pdfjs-dist": "^6.5.438",
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0",
+    "sharp": "^0.35.6",
+    "unpdf": "^3.1.0",
+    "unzipper": "^0.12.3",
+    "uuid": "^11.0.5",
+    "xlsx": "^0.18.5"
+  },
+  "devDependencies": {
+    "@types/archiver": "^6.0.3",
+    "@types/bcryptjs": "^2.4.6",
+    "@types/heic-convert": "^2.1.0",
+    "@types/node": "^22.10.7",
+    "@types/react": "^19.0.7",
+    "@types/react-dom": "^19.0.3",
+    "@types/unzipper": "^0.10.10",
+    "autoprefixer": "^10.7.1",
+    "postcss": "^8.5.35",
+    "tailwindcss": "^3.4.17",
+    "tsx": "^4.19.2",
+    "typescript": "^5.7.3"
+  },
+  "allowScripts": {
+    "esbuild@0.28.2": true,
+    "ffmpeg-static@5.3.0": true,
+    "sharp@0.35.6": true,
+    "sharp@0.33.5": true
+  }
+}
