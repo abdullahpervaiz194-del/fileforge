@@ -277,7 +277,7 @@ export function Navbar() {
                 type="text"
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
-                placeholder="Search 57 tools (e.g. Video to GIF, HEIC, PDF to Word, PSD, MP3, JSON)..."
+                placeholder={`Search ${TOOLS.length} tools (e.g. Video to GIF, HEIC, Excel to Word, PDF to Word, PSD, MP3)...`}
                 className="w-full bg-transparent text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none dark:text-white dark:placeholder:text-zinc-500"
               />
               <button

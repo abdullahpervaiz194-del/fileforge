@@ -22,7 +22,7 @@ const SUPPORTED_SAMPLE_SLUGS = new Set([
   "resize-rotate-flip",
   "blur-mosaic",
   "exif-view-remove",
-  // PDF
+  // PDF & Office
   "images-to-pdf",
   "jpg-to-pdf",
   "png-to-pdf",
@@ -30,6 +30,8 @@ const SUPPORTED_SAMPLE_SLUGS = new Set([
   "pdf-to-jpg",
   "pdf-to-png",
   "pdf-to-docx",
+  "xlsx-to-pdf",
+  "xlsx-to-docx",
   "split-pdf",
   "rotate-pdf",
   "sign-pdf",
@@ -39,6 +41,8 @@ const SUPPORTED_SAMPLE_SLUGS = new Set([
   // Audio
   "wav-to-mp3",
   // Data
+  "xlsx-to-csv",
+  "xlsx-to-json",
   "csv-to-json",
   "csv-to-xlsx",
   "json-to-csv",
@@ -232,6 +236,32 @@ export async function generateSampleFilesForTool(slug: string): Promise<File[]> 
     case "page-numbers-pdf":
     case "organize-pdf":
       return [await generateSamplePdf("sample_document.pdf", 3)];
+    case "xlsx-to-docx":
+    case "xlsx-to-pdf":
+    case "xlsx-to-csv":
+    case "xlsx-to-json": {
+      const XLSX = await import("xlsx");
+      const wb = XLSX.utils.book_new();
+      const salesSheet = XLSX.utils.json_to_sheet([
+        { Product: "FileForge Pro Kit", Region: "North America", Units: 420, Revenue: "$18,900", Growth: "+24%" },
+        { Product: "PDF Studio Suite", Region: "Europe", Units: 315, Revenue: "$14,175", Growth: "+19%" },
+        { Product: "Media Batch Engine", Region: "Asia-Pacific", Units: 280, Revenue: "$11,200", Growth: "+31%" },
+        { Product: "Data Table Pack", Region: "Global", Units: 195, Revenue: "$7,800", Growth: "+15%" },
+      ]);
+      const summarySheet = XLSX.utils.json_to_sheet([
+        { Metric: "Total Units", Value: 1210 },
+        { Metric: "Total Revenue", Value: "$52,075" },
+        { Metric: "Average Growth", Value: "+22.3%" },
+      ]);
+      XLSX.utils.book_append_sheet(wb, salesSheet, "Q4 Sales");
+      XLSX.utils.book_append_sheet(wb, summarySheet, "Summary");
+      const out = XLSX.write(wb, { type: "array", bookType: "xlsx" }) as ArrayBuffer;
+      return [
+        new File([out], "sample_workbook.xlsx", {
+          type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        }),
+      ];
+    }
     case "wav-to-mp3":
       return [generateSampleWav()];
     case "csv-to-json":

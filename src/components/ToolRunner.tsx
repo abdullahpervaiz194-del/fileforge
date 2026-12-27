@@ -310,6 +310,41 @@ const OPTIONS: Record<string, OptionSpec[]> = {
       default: "format",
     },
   ],
+  "xlsx-to-pdf": [
+    {
+      key: "orientation",
+      label: "Page Orientation",
+      type: "select",
+      options: [
+        { value: "landscape", label: "Landscape A4 (Recommended for tables)" },
+        { value: "portrait", label: "Portrait A4" },
+      ],
+      default: "landscape",
+    },
+  ],
+  "xlsx-to-docx": [
+    {
+      key: "sheets",
+      label: "Worksheets to Include",
+      type: "select",
+      options: [
+        { value: "all", label: "All Worksheets (One Section per Sheet)" },
+        { value: "first", label: "First Worksheet Only" },
+      ],
+      default: "all",
+    },
+    {
+      key: "orientation",
+      label: "Page Orientation",
+      type: "select",
+      options: [
+        { value: "auto", label: "Auto (Landscape for wide tables)" },
+        { value: "landscape", label: "Landscape A4" },
+        { value: "portrait", label: "Portrait A4" },
+      ],
+      default: "auto",
+    },
+  ],
   "xlsx-to-json": [
     {
       key: "sheets",

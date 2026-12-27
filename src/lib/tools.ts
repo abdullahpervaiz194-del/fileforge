@@ -357,6 +357,17 @@ export const TOOLS: Tool[] = [
     badge: "New",
   }),
   t({
+    slug: "xlsx-to-docx",
+    name: "Excel (.XLSX) to Word (.DOCX)",
+    category: "pdf",
+    description: "Convert Excel spreadsheets and multi-sheet workbooks into clean, editable Microsoft Word (.docx) tables.",
+    accept: ".xlsx,.xls,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel",
+    extensions: [".XLSX", ".XLS"],
+    formatBadge: "XLSX → DOCX",
+    engineLabel: "SheetJS + OOXML Table Builder",
+    badge: "New",
+  }),
+  t({
     slug: "images-to-pdf",
     name: "Combine Images to PDF",
     category: "pdf",

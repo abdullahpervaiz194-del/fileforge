@@ -101,8 +101,8 @@ const isMp4 = (b: Buffer) => b.subarray(4, 8).toString("ascii") === "ftyp";
 const isMp3 = (b: Buffer) =>
   b.subarray(0, 3).toString("ascii") === "ID3" || (b[0] === 0xff && (b[1] & 0xe0) === 0xe0);
 
-test("Tool registry has 57 unique tools across all 4 categories", () => {
-  assert.equal(TOOLS.length, 57);
+test("Tool registry has 58 unique tools across all 4 categories", () => {
+  assert.equal(TOOLS.length, 58);
   const slugs = new Set(TOOLS.map((t) => t.slug));
   assert.equal(slugs.size, TOOLS.length);
 });
@@ -216,7 +216,7 @@ test("All 23 Image Converters succeed and emit valid outputs", async () => {
   assert.ok(isPng(watermarked.files[0].buffer));
 });
 
-test("All 16 PDF & Office Converters succeed and emit valid outputs", async () => {
+test("All 17 PDF & Office Converters succeed and emit valid outputs", async () => {
   const pdf2 = await buildSamplePdf(2);
   const pdf1 = await buildSamplePdf(1);
   const pngBuf = await sharp({
@@ -296,6 +296,30 @@ test("All 16 PDF & Office Converters succeed and emit valid outputs", async () =
 
   const xlsxToPdf = await convertPdf("xlsx-to-pdf", [{ buffer: xlsxBuf, type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", name: "sheet.xlsx" }], {});
   assert.ok(isPdf(xlsxToPdf.files[0].buffer));
+
+  const xlsxToDocx = await convertPdf(
+    "xlsx-to-docx",
+    [{ buffer: xlsxBuf, type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", name: "sheet.xlsx" }],
+    { sheets: "all", orientation: "landscape" }
+  );
+  assert.equal(xlsxToDocx.files[0].name, "sheet.docx");
+  assert.ok(isZip(xlsxToDocx.files[0].buffer));
+  const xlsxDocxEntries = await unzipToFiles(xlsxToDocx.files[0].buffer);
+  const xlsxDocxXml = xlsxDocxEntries.files.find((f) => f.name === "word/document.xml");
+  assert.ok(xlsxDocxXml, "xlsx-to-docx must include word/document.xml");
+  const xlsxXmlText = xlsxDocxXml.buffer.toString("utf8");
+  assert.ok(xlsxXmlText.includes("<w:tbl>") && xlsxXmlText.includes("Alice") && xlsxXmlText.includes("Stats"));
+  const mammoth = await import("mammoth");
+  const extracted = await mammoth.extractRawText({ buffer: xlsxToDocx.files[0].buffer });
+  assert.ok(extracted.value.includes("Alice") && extracted.value.includes("Latency"));
+
+  const xlsxToDocxFirstOnly = await convertPdf(
+    "xlsx-to-docx",
+    [{ buffer: xlsxBuf, type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", name: "sheet.xlsx" }],
+    { sheets: "first", orientation: "portrait" }
+  );
+  const firstOnlyText = (await mammoth.extractRawText({ buffer: xlsxToDocxFirstOnly.files[0].buffer })).value;
+  assert.ok(firstOnlyText.includes("Alice") && !firstOnlyText.includes("Latency"));
 
   const pdfToDocx = await convertPdf("pdf-to-docx", [{ buffer: pdf2, type: "application/pdf", name: "report.pdf" }], {});
   assert.ok(isZip(pdfToDocx.files[0].buffer));

@@ -803,6 +803,162 @@ async function convertXlsxBufferToPdf(input: Buffer, orientation: "landscape" | 
   return Buffer.from(await pdf.save());
 }
 
+function escapeDocxXml(str: string): string {
+  return str
+    .replace(/[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]/g, "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&apos;");
+}
+
+/** Convert an Excel workbook (.xlsx/.xls) into a cleanly styled editable Word (.docx) with real OOXML tables. */
+async function convertXlsxBufferToDocx(
+  input: Buffer,
+  opts: { sheets?: string; orientation?: string }
+): Promise<Buffer> {
+  const XLSX = await import("xlsx");
+  const wb = XLSX.read(input, { type: "buffer", cellDates: true });
+  if (!wb.SheetNames.length) throw new Error("Excel workbook contains no worksheets");
+
+  const targetSheets = opts.sheets === "first" ? [wb.SheetNames[0]] : wb.SheetNames;
+  const numRegex = /^[+-]?([$€£¥]?\s*\d{1,3}(,\d{3})*|\d+)(\.\d+)?%?$/;
+
+  let globalMaxCols = 1;
+  const parsedSheets = targetSheets.map((sheetName) => {
+    const ws = wb.Sheets[sheetName];
+    const rawRows = XLSX.utils.sheet_to_json<unknown[]>(ws, { header: 1, defval: "", raw: false });
+    const rows = rawRows
+      .map((r) =>
+        (Array.isArray(r) ? r : []).map((cell) =>
+          cell === null || cell === undefined ? "" : String(cell).trim()
+        )
+      )
+      .filter((r) => r.some((v) => v !== ""));
+    const colCount = rows.reduce((m, r) => Math.max(m, r.length), 0);
+    if (colCount > globalMaxCols) globalMaxCols = colCount;
+    return { sheetName, rows, colCount };
+  });
+
+  const isLandscape =
+    opts.orientation === "landscape"
+      ? true
+      : opts.orientation === "portrait"
+      ? false
+      : globalMaxCols > 5;
+
+  // A4 dimensions in twips (1 inch = 1440 twips)
+  const pageW = isLandscape ? 16838 : 11906;
+  const pageH = isLandscape ? 11906 : 16838;
+  const margin = 1080; // 0.75 in
+  const usableTwips = pageW - margin * 2;
+
+  const bodyParts: string[] = [];
+
+  parsedSheets.forEach(({ sheetName, rows, colCount }, sheetIdx) => {
+    const pageBreakXml = sheetIdx > 0 ? "<w:pageBreakBefore/>" : "";
+    bodyParts.push(
+      `<w:p><w:pPr>${pageBreakXml}<w:spacing w:before="120" w:after="160"/></w:pPr><w:r><w:rPr><w:b/><w:color w:val="312E81"/><w:sz w:val="28"/><w:szCs w:val="28"/></w:rPr><w:t xml:space="preserve">${escapeDocxXml(sheetName)}</w:t></w:r></w:p>`
+    );
+
+    if (!rows.length || colCount === 0) {
+      bodyParts.push(
+        `<w:p><w:r><w:rPr><w:i/><w:color w:val="64748B"/></w:rPr><w:t>(Empty worksheet)</w:t></w:r></w:p>`
+      );
+      return;
+    }
+
+    const normalized = rows.map((r) => {
+      const copy = [...r];
+      while (copy.length < colCount) copy.push("");
+      return copy;
+    });
+
+    // Proportional column weights in twips
+    const weights: number[] = [];
+    for (let c = 0; c < colCount; c++) {
+      let maxLen = 5;
+      for (const r of normalized) {
+        if (r[c].length > maxLen) maxLen = r[c].length;
+      }
+      weights.push(Math.max(6, Math.min(36, maxLen + 2)));
+    }
+    const weightSum = weights.reduce((a, b) => a + b, 0) || colCount;
+    const colWidths = weights.map((w) => Math.max(600, Math.round((w / weightSum) * usableTwips)));
+
+    // Infer numeric alignment per column
+    const colAlign: ("left" | "right")[] = [];
+    for (let c = 0; c < colCount; c++) {
+      let numVotes = 0;
+      let txtVotes = 0;
+      for (let r = 1; r < normalized.length; r++) {
+        const val = normalized[r][c];
+        if (!val) continue;
+        if (numRegex.test(val)) numVotes++;
+        else txtVotes++;
+      }
+      colAlign.push(numVotes > 0 && numVotes >= txtVotes ? "right" : "left");
+    }
+
+    const fontSz = colCount > 8 ? "16" : colCount > 5 ? "18" : "20"; // half-points (8pt / 9pt / 10pt)
+    const gridXml = colWidths.map((w) => `<w:gridCol w:w="${w}"/>`).join("");
+
+    const rowsXml = normalized
+      .map((row, rIdx) => {
+        const isHeader = rIdx === 0;
+        const isZebra = !isHeader && rIdx % 2 === 0;
+        const trPr = isHeader ? "<w:trPr><w:tblHeader/><w:cantSplit/></w:trPr>" : "<w:trPr><w:cantSplit/></w:trPr>";
+        const fillHex = isHeader ? "1E3A8A" : isZebra ? "F8FAFC" : "FFFFFF";
+
+        const cellsXml = row
+          .map((cell, cIdx) => {
+            const align = !isHeader && colAlign[cIdx] === "right" ? '<w:jc w:val="right"/>' : '<w:jc w:val="left"/>';
+            const rPr = isHeader
+              ? `<w:rPr><w:b/><w:color w:val="FFFFFF"/><w:sz w:val="${fontSz}"/><w:szCs w:val="${fontSz}"/></w:rPr>`
+              : `<w:rPr><w:color w:val="18181B"/><w:sz w:val="${fontSz}"/><w:szCs w:val="${fontSz}"/></w:rPr>`;
+            return `<w:tc><w:tcPr><w:tcW w:w="${colWidths[cIdx]}" w:type="dxa"/><w:shd w:val="clear" w:color="auto" w:fill="${fillHex}"/><w:vAlign w:val="center"/></w:tcPr><w:p><w:pPr>${align}<w:spacing w:before="40" w:after="40"/></w:pPr><w:r>${rPr}<w:t xml:space="preserve">${escapeDocxXml(cell)}</w:t></w:r></w:p></w:tc>`;
+          })
+          .join("");
+
+        return `<w:tr>${trPr}${cellsXml}</w:tr>`;
+      })
+      .join("");
+
+    bodyParts.push(
+      `<w:tbl><w:tblPr><w:tblW w:w="5000" w:type="pct"/><w:tblBorders><w:top w:val="single" w:sz="4" w:space="0" w:color="CBD5E1"/><w:left w:val="single" w:sz="4" w:space="0" w:color="CBD5E1"/><w:bottom w:val="single" w:sz="4" w:space="0" w:color="CBD5E1"/><w:right w:val="single" w:sz="4" w:space="0" w:color="CBD5E1"/><w:insideH w:val="single" w:sz="4" w:space="0" w:color="E2E8F0"/><w:insideV w:val="single" w:sz="4" w:space="0" w:color="E2E8F0"/></w:tblBorders><w:tblCellMar><w:top w:w="80" w:type="dxa"/><w:left w:w="120" w:type="dxa"/><w:bottom w:w="80" w:type="dxa"/><w:right w:w="120" w:type="dxa"/></w:tblCellMar></w:tblPr><w:tblGrid>${gridXml}</w:tblGrid>${rowsXml}</w:tbl>`
+    );
+    bodyParts.push(`<w:p><w:pPr><w:spacing w:after="120"/></w:pPr></w:p>`);
+  });
+
+  const pgSzAttr = isLandscape
+    ? `w:w="${pageW}" w:h="${pageH}" w:orient="landscape"`
+    : `w:w="${pageW}" w:h="${pageH}"`;
+
+  const documentXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>${bodyParts.join("")}<w:sectPr><w:pgSz ${pgSzAttr}/><w:pgMar w:top="${margin}" w:right="${margin}" w:bottom="${margin}" w:left="${margin}" w:header="720" w:footer="720" w:gutter="0"/></w:sectPr></w:body></w:document>`;
+
+  const stylesXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<w:styles xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:docDefaults><w:rPrDefault><w:rPr><w:rFonts w:ascii="Calibri" w:hAnsi="Calibri" w:cs="Calibri"/><w:sz w:val="20"/><w:szCs w:val="20"/></w:rPr></w:rPrDefault></w:docDefaults></w:styles>`;
+
+  const docRelsXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>`;
+
+  const rootRelsXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>`;
+
+  const contentTypesXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/><Override PartName="/word/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml"/></Types>`;
+
+  return createZip([
+    { name: "[Content_Types].xml", buffer: Buffer.from(contentTypesXml, "utf8") },
+    { name: "_rels/.rels", buffer: Buffer.from(rootRelsXml, "utf8") },
+    { name: "word/_rels/document.xml.rels", buffer: Buffer.from(docRelsXml, "utf8") },
+    { name: "word/styles.xml", buffer: Buffer.from(stylesXml, "utf8") },
+    { name: "word/document.xml", buffer: Buffer.from(documentXml, "utf8") },
+  ]);
+}
+
 export async function convertPdf(
   slug: string,
   inputs: { buffer: Buffer; type: string; name: string }[],
@@ -831,6 +987,13 @@ export async function convertPdf(
       const orientation = opts.orientation === "portrait" ? "portrait" : "landscape";
       const buf = await convertXlsxBufferToPdf(inputs[0].buffer, orientation);
       return ok(`${base}.pdf`, buf);
+    }
+    case "xlsx-to-docx": {
+      const buf = await convertXlsxBufferToDocx(inputs[0].buffer, {
+        sheets: opts.sheets,
+        orientation: opts.orientation,
+      });
+      return ok(`${base}.docx`, buf);
     }
     case "merge-pdf": {
       const out = await PDFDocument.create();

@@ -15,7 +15,7 @@ const IMAGE_TOOLS = new Set([
 const PDF_TOOLS = new Set([
   "images-to-pdf", "merge-pdf", "pdf-to-jpg", "pdf-to-png", "jpg-to-pdf", "png-to-pdf",
   "split-pdf", "rotate-pdf", "heic-to-pdf", "docx-to-pdf", "pdf-to-docx", "xlsx-to-pdf",
-  "sign-pdf", "watermark-pdf", "page-numbers-pdf", "organize-pdf",
+  "xlsx-to-docx", "sign-pdf", "watermark-pdf", "page-numbers-pdf", "organize-pdf",
 ]);
 const MEDIA_TOOLS = new Set([
   "mp4-to-gif", "mp4-to-mp3", "mov-to-mp4", "webm-to-mp4", "mkv-to-mp4",

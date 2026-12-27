@@ -21,10 +21,10 @@ const FOOTER_GROUPS = [
     links: [
       { slug: "pdf-to-docx", label: "PDF to Word (.DOCX)" },
       { slug: "docx-to-pdf", label: "Word (.DOCX) to PDF" },
+      { slug: "xlsx-to-docx", label: "Excel (.XLSX) to Word" },
       { slug: "xlsx-to-pdf", label: "Excel (.XLSX) to PDF" },
       { slug: "merge-pdf", label: "Merge PDF" },
       { slug: "sign-pdf", label: "Sign PDF Online" },
-      { slug: "pdf-to-jpg", label: "PDF to JPG" },
     ],
   },
   {
